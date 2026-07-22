@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="pl">
+
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>🎨 Obrazy Ewy</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+
+<style>
+
+*{
+box-sizing:border-box;
+font-family:Arial,sans-serif;
+}
+
+
+body{
+
+margin:0;
+
+background:
+linear-gradient(135deg,#111827,#312e81);
+
+color:white;
+
+}
+
+
+
+header{
+
+text-align:center;
+
+padding:40px;
+
+}
+
+
+
+h1{
+
+font-size:45px;
+
+}
+
+
+
+#gallery{
+
+width:95%;
+
+max-width:1300px;
+
+margin:auto;
+
+}
+
+
+
+.album{
+
+background:#1f2937;
+
+padding:25px;
+
+margin:30px 0;
+
+border-radius:25px;
+
+}
+
+
+
+.photos{
+
+display:grid;
+
+grid-template-columns:
+repeat(auto-fit,minmax(230px,1fr));
+
+gap:20px;
+
+}
+
+
+
+.card{
+
+background:#374151;
+
+padding:15px;
+
+border-radius:20px;
+
+}
+
+
+
+.card img{
+
+width:100%;
+
+height:230px;
+
+object-fit:cover;
+
+border-radius:15px;
+
+cursor:pointer;
+
+}
+
+
+
+.bottom{
+
+display:flex;
+
+justify-content:space-between;
+
+align-items:center;
+
+margin-top:15px;
+
+}
+
+
+
+button{
+
+border:0;
+
+padding:10px 15px;
+
+border-radius:20px;
+
+cursor:pointer;
+
+color:white;
+
+}
+
+
+
+.likeBtn{
+
+background:#ef4444;
+
+}
+
+
+
+.buyBtn{
+
+background:#2563eb;
+
+}
+
+
+
+.viewer{
+
+display:none;
+
+position:fixed;
+
+inset:0;
+
+background:rgba(0,0,0,.9);
+
+justify-content:center;
+
+align-items:center;
+
+z-index:999;
+
+}
+
+
+
+.viewer img{
+
+max-width:90%;
+
+max-height:90%;
+
+}
+
+
+
+.close{
+
+position:absolute;
+
+top:20px;
+
+right:30px;
+
+font-size:40px;
+
+cursor:pointer;
+
+}
+
+
+
+.loading{
+
+text-align:center;
+
+font-size:25px;
+
+padding:50px;
+
+}
+
+
+</style>
+
+
+</head>
+
+
+<body>
+
+
+<header>
+
+<h1>
+🎨 Obrazy Ewy
+</h1>
+
+<p>
+maluję bo lubię!
+</p>
+
+</header>
+
+
+<div id="gallery">
+
+<div class="loading">
+
+Ładowanie obrazów...
+
+</div>
+
+</div>
+
+
+<div class="viewer" id="viewer">
+
+<div class="close" onclick="closeImage()">
+
+×
+
+</div>
+
+<img id="bigImage">
+
+</div>
+
+
+<script>
+
+
+// =====================
+// SUPABASE
+// =====================
+
+
+const SUPABASE_URL =
+
+"https://dhhogslactyiggjmjcqj.supabase.co";
+
+
+
+const SUPABASE_KEY =
+
+"sb_publishable_OB7uEqZ9-MQ2iBknQqMY9Q_544NhPXF";
+
+
+
+const db =
+
+supabase.createClient(
+
+SUPABASE_URL,
+
+SUPABASE_KEY
+
+);
+
+
+// =====================
+// ŁADOWANIE GALERII
+// =====================
+
+
+async function loadGallery(){
+
+
+const gallery =
+
+document.getElementById("gallery");
+
+
+const {data:posts,error}=await db
+
+.from("posts")
+
+.select("*")
+
+.order(
+"created_at",
+{
+ascending:false
+}
+);
+
+
+
+if(error){
+
+gallery.innerHTML=
+
+`
+
+<div class="loading">
+
+Błąd:
+${error.message}
+
+</div>
+
+`;
+
+return;
+
+}
+
+
+
+if(!posts || posts.length===0){
+
+
+gallery.innerHTML=
+
+`
+
+<div class="loading">
+
+Brak albumów
+
+</div>
+
+`;
+
+return;
+
+}
+  gallery.innerHTML="";
+
+
+
+for(const post of posts){
+
+
+
+const {data:images,error:imageError}=await db
+
+.from("images")
+
+.select("*")
+
+.eq(
+"post_id",
+post.id
+);
+
+
+
+if(imageError){
+
+console.log(imageError);
+
+continue;
+
+}
+
+
+
+let photos="";
+
+
+
+for(const image of images){
+
+
+
+const url =
+
+db.storage
+
+.from("images")
+
+.getPublicUrl(
+
+image.file_name
+
+)
+
+.data.publicUrl;
+
+
+
+photos += `
+
+<div class="card">
+
+
+<img
+
+src="${url}"
+
+onclick="openImage('${url}')"
+
+>
+
+
+
+<div class="bottom">
+
+
+<span>
+
+❤️ ${image.likes || 0}
+
+</span>
+
+
+
+<button
+
+class="likeBtn"
+
+onclick="likeImage('${image.id}')">
+
+❤️ Lubię
+
+</button>
+
+
+</div>
+
+
+</div>
+
+`;
+
+
+
+}
+
+
+
+
+gallery.innerHTML += `
+
+<div class="album">
+
+
+<h2>
+
+${post.title}
+
+</h2>
+
+
+<p>
+
+${post.description || ""}
+
+</p>
+
+
+
+<div class="photos">
+
+${photos}
+
+</div>
+
+
+
+<br>
+
+
+
+<button
+
+class="buyBtn"
+
+onclick="window.open('${post.buy_url}','_blank')">
+
+🛒 Kup
+
+</button>
+
+
+</div>
+
+`;
+
+
+
+}
+
+
+}
+
+
+// =====================
+// POLUBIENIA
+// =====================
+
+
+async function likeImage(id){
+
+
+const {data,error}=await db
+
+.from("images")
+
+.select("likes")
+
+.eq(
+"id",
+id
+)
+
+.single();
+
+
+
+if(error){
+
+alert(error.message);
+
+return;
+
+}
+
+
+
+await db
+
+.from("images")
+
+.update({
+
+likes:(data.likes || 0)+1
+
+})
+
+.eq(
+"id",
+id
+);
+
+
+
+loadGallery();
+
+
+}
+
+
+// =====================
+// POWIĘKSZENIE OBRAZU
+// =====================
+
+
+function openImage(url){
+
+
+document.getElementById("bigImage").src=url;
+
+
+document.getElementById("viewer")
+
+.style.display="flex";
+
+
+}
+
+
+
+function closeImage(){
+
+
+document.getElementById("viewer")
+
+.style.display="none";
+
+
+}
+
+
+// START
+
+loadGallery();
+
+
+</script>
+
+
+</body>
+
+</html>
